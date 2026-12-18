@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "89303241660",
+    "project_id": "aura-wear-1773d",
+    "storage_bucket": "aura-wear-1773d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:89303241660:android:b53051d4a4b697954cd1b9",
+        "android_client_info": {
+          "package_name": "com.aurawear.aura_wear"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDUX7__4xSFR3IQuGcf_6kgsV19WV0slZg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

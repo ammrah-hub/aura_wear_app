@@ -104,6 +104,8 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
       _customColorCtrl.clear();
     });
   }
+  static const _imgbbKey = '96f9b530f6cb5741cee3b9de0ec9d603';
+
   Future<void> _pickImages() async {
     try {
       final picker = ImagePicker();
@@ -113,40 +115,54 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
       );
       if (files.isEmpty || !mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.showSnackBar(
         const SnackBar(content: Text('Uploading dress photo to cloud...')),
       );
 
+      var failed = 0;
       for (final f in files) {
-        if (_imagePaths.length >= 4) break;
-        final bytes = await f.readAsBytes();
-        final base64Img = base64Encode(bytes);
+        if (_imagePaths.length >= 6) break;
+        try {
+          final bytes = await f.readAsBytes();
+          final response = await http
+              .post(
+                Uri.parse('https://api.imgbb.com/1/upload?key=$_imgbbKey'),
+                body: {'image': base64Encode(bytes)},
+              )
+              .timeout(const Duration(seconds: 60));
 
-        final response = await http.post(
-          Uri.parse('https://imgbb.com'),
-          body: {
-            'key': '96f9b530f6cb5741cee3b9de0ec9d603',
-            'image': base64Img,
-          },
-        );
-
-        if (response.statusCode == 200) {
-          final json = jsonDecode(response.body);
-          final imageUrl = json['data']['url'] as String;
-          if (mounted) {
-            setState(() => _imagePaths.add(imageUrl));
+          if (response.statusCode == 200) {
+            final data = jsonDecode(response.body)['data'];
+            final imageUrl = (data['display_url'] ?? data['url']) as String;
+            if (mounted) {
+              setState(() => _imagePaths.add(imageUrl));
+            }
+          } else {
+            failed++;
+            debugPrint('imgbb upload failed: ${response.statusCode} ${response.body}');
           }
+        } catch (e) {
+          failed++;
+          debugPrint('imgbb upload error: $e');
         }
       }
-    } catch (_) {
+
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      if (failed > 0) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('$failed photo(s) could not upload. Check internet and try again.')),
+        );
+      }
+    } catch (e) {
+      debugPrint('pick images error: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Upload failed. Check internet connection.')),
       );
     }
   }
-
-
 
   Future<void> _save({required ProductStatus status}) async {
     if (!_formKey.currentState!.validate()) return;
@@ -184,9 +200,18 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
       updatedAt: now,
     );
 
-    await context
-        .read<AuraAppState>()
-        .saveProduct(product, isNew: existing == null);
+    try {
+      await context
+          .read<AuraAppState>()
+          .saveProduct(product, isNew: existing == null);
+    } catch (e) {
+      debugPrint('saveProduct error: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save product: $e')),
+      );
+      return;
+    }
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

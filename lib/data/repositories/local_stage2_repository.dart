@@ -47,6 +47,20 @@ class LocalStage2Repository implements AuraRepository {
   @override
   List<AppUser> get users => List.unmodifiable(_users);
 
+  // ---- Mutable access for the Firebase subclass (sync layer) ----
+  List<Product> get productsStore => _products;
+  List<AuraOrder> get ordersStore => _orders;
+  List<CustomRequest> get requestsStore => _customRequests;
+  void resyncAssignments() => _syncAssignments();
+
+  /// Removes the built-in sample orders/requests so only real data shows.
+  void clearSampleActivity() {
+    _orders.clear();
+    _customRequests.clear();
+    _tailorAssignments.clear();
+    _notifications.clear();
+  }
+
   void _seedInitialData() {
     final now = DateTime.now();
 
@@ -535,6 +549,7 @@ class LocalStage2Repository implements AuraRepository {
     required String email,
     required String phone,
     required String password,
+    String? uid,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     final normalized = email.trim().toLowerCase();
@@ -542,7 +557,7 @@ class LocalStage2Repository implements AuraRepository {
       throw Exception('An account with this email already exists.');
     }
     final user = AppUser(
-      uid: 'cust_${DateTime.now().millisecondsSinceEpoch}',
+      uid: uid ?? 'cust_${DateTime.now().millisecondsSinceEpoch}',
       name: name.trim(),
       email: normalized,
       phone: phone.trim(),
@@ -730,7 +745,7 @@ class LocalStage2Repository implements AuraRepository {
         .clamp(0.0, double.infinity);
 
     final order = AuraOrder(
-      id: 'ord_$seq',
+      id: 'ord_${now.millisecondsSinceEpoch}',
       orderNumber: '#AW-2026-$seq',
             customerId: user?.uid ?? 'guest_${DateTime.now().millisecondsSinceEpoch}',
 
@@ -888,7 +903,7 @@ class LocalStage2Repository implements AuraRepository {
     final now = DateTime.now();
     final seq = 410 + _customRequests.length;
     final req = CustomRequest(
-      id: 'req_$seq',
+      id: 'req_${now.millisecondsSinceEpoch}',
       requestCode: '#BS-$seq',
       customerId: user.uid,
       customerName: user.name,

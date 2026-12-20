@@ -25,7 +25,7 @@ Future<void> main() async {
     repo = LocalStage2Repository();
   } else {
     await Firebase.initializeApp();
-    repo = FirebaseStage3Repository();
+    repo = FirebaseStage3Repository(keepSampleProducts: false);
   }
 
   runApp(AuraWearApp(repository: repo));

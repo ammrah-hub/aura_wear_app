@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../core/constants/aura_colors.dart';
-import '../../../core/theme/aura_theme.dart';
-import '../../../core/utils/aura_formatters.dart';
-import '../../../core/widgets/aura_chrome.dart';
-import '../../../core/widgets/aura_image.dart';
-import '../../../data/models/product.dart';
-import '../../../view_models/aura_app_state.dart';
+import '../../core/constants/aura_colors.dart';
+import '../../core/theme/aura_theme.dart';
+import '../../core/utils/aura_formatters.dart';
+import '../../core/widgets/aura_chrome.dart';
+import '../../core/widgets/aura_image.dart';
+import '../../data/models/product.dart';
+import '../../view_models/aura_app_state.dart';
 import 'bag_screen.dart';
 import 'checkout_screen.dart';
 

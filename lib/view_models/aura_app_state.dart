@@ -15,6 +15,7 @@ class AuraAppState extends ChangeNotifier {
 
   bool _isBusy = false;
   String? _errorMessage;
+  bool _isGuest = false;
 
   // Customer Shopping Bag state
   final List<BagItem> _bag = [];
@@ -24,8 +25,10 @@ class AuraAppState extends ChangeNotifier {
   bool get isBusy => _isBusy;
   String? get errorMessage => _errorMessage;
   AppUser? get currentUser => _repo.currentUser;
-  bool get isAuthenticated => _repo.currentUser != null;
-  UserRole? get currentRole => _repo.currentUser?.role;
+  bool get isGuest => _isGuest;
+  bool get isAuthenticated => _repo.currentUser != null || _isGuest;
+  UserRole? get currentRole =>
+      _repo.currentUser?.role ?? (_isGuest ? UserRole.customer : null);
 
   // Catalog & Categories
   List<Product> get allProducts => _repo.products;
@@ -94,10 +97,7 @@ class AuraAppState extends ChangeNotifier {
   int get pendingOrdersCount => _repo.orders
       .where((o) =>
           o.status == OrderStatus.newOrder ||
-          o.status == OrderStatus.pending ||
-          o.status == OrderStatus.confirmed ||
-          o.status == OrderStatus.preparing ||
-          o.status == OrderStatus.inStitching)
+          o.status == OrderStatus.pending)
       .length;
 
   int get completedOrdersCount =>
@@ -108,12 +108,19 @@ class AuraAppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void continueAsGuest() {
+    _isGuest = true;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
   Future<bool> signIn(String email, String password) async {
     _isBusy = true;
     _errorMessage = null;
     notifyListeners();
     try {
       await _repo.signIn(email: email, password: password);
+      _isGuest = false;
       return true;
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
@@ -140,6 +147,7 @@ class AuraAppState extends ChangeNotifier {
         phone: phone,
         password: password,
       );
+      _isGuest = false;
       return true;
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
@@ -155,6 +163,7 @@ class AuraAppState extends ChangeNotifier {
 
   Future<void> signOut() async {
     await _repo.signOut();
+    _isGuest = false;
     _bag.clear();
     _appliedPromoCode = '';
     _discountRate = 0;

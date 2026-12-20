@@ -1,24 +1,27 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/app_user.dart';
 import '../models/bag_item.dart';
 import '../models/custom_request.dart';
 import '../models/order.dart';
 import '../models/product.dart';
 import 'local_stage2_repository.dart';
 
-/// Connects your existing Aura Wear app to Cloud Firestore so all
-/// Admin uploads, deletes, customer orders, and stitching statuses persist live.
+/// Real-time Cloud Firestore repository:
+/// - Streams all customer & guest orders live to Admin
+/// - Persists Admin product uploads/deletes & order status changes
+/// - Persists new customer accounts
 class FirebaseStage3Repository extends LocalStage2Repository {
   FirebaseStage3Repository() {
-    _syncFromFirestore();
+    _listenToFirestore();
   }
 
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  Future<void> _syncFromFirestore() async {
+  void _listenToFirestore() {
     try {
-      // Load saved products from Firestore
-      final prodSnap = await _db.collection('products').get();
-      if (prodSnap.docs.isNotEmpty) {
+      // 1. Live stream of products
+      _db.collection('products').snapshots().listen((prodSnap) {
+        if (prodSnap.docs.isEmpty) return;
         products.clear();
         for (final doc in prodSnap.docs) {
           final d = doc.data();
@@ -33,7 +36,9 @@ class FirebaseStage3Repository extends LocalStage2Repository {
               embroidery: d['embroidery'] ?? '',
               description: d['description'] ?? '',
               imageUrls: List<String>.from(d['imageUrls'] ?? []),
-              sizes: List<String>.from(d['sizes'] ?? ['Unstitched']),
+              sizes: List<String>.from(
+                d['sizes'] ?? const ['Unstitched', 'Custom Stitching'],
+              ),
               colors: const [
                 ProductColorOption(name: 'Royal Crimson', hexValue: 0xFFB11226),
               ],
@@ -43,21 +48,97 @@ class FirebaseStage3Repository extends LocalStage2Repository {
             ),
           );
         }
-      }
+      });
 
-      // Load saved order statuses from Firestore
-      final orderSnap = await _db.collection('orders').get();
-      for (final doc in orderSnap.docs) {
-        final d = doc.data();
-        final idx = orders.indexWhere((o) => o.id == doc.id);
-        if (idx != -1 && d['statusIndex'] != null) {
-          final statusIdx =
-              (d['statusIndex'] as int).clamp(0, OrderStatus.values.length - 1);
-          await super.updateOrderStatus(doc.id, OrderStatus.values[statusIdx]);
+      // 2. Live stream of ALL customer & guest orders -> shows instantly on Admin screen
+      _db
+          .collection('orders')
+          .orderBy('createdAt', descending: true)
+          .snapshots()
+          .listen((orderSnap) {
+        for (final doc in orderSnap.docs) {
+          final d = doc.data();
+          final statusIdx = ((d['statusIndex'] ?? 0) as int)
+              .clamp(0, OrderStatus.values.length - 1);
+          final status = OrderStatus.values[statusIdx];
+          final now = DateTime.now();
+
+          final loadedOrder = AuraOrder(
+            id: doc.id,
+            orderNumber: d['orderNumber'] ?? doc.id.toUpperCase(),
+            customerId: d['customerEmail'] ?? 'guest',
+            customerName: d['customerName'] ?? 'Guest Customer',
+            customerPhone: d['customerPhone'] ?? '',
+            customerEmail: d['customerEmail'] ?? '',
+            deliveryAddress: d['deliveryAddress'] ?? '',
+            city: d['city'] ?? 'Islamabad',
+            postalCode: d['postalCode'] ?? '44000',
+            deliveryMethod: DeliveryMethod.standard,
+            deliveryFee: 0,
+            items: const <OrderItem>[],
+            totalPkr: (d['totalPkr'] ?? 0).toDouble(),
+            status: status,
+            createdAt: now,
+            updatedAt: now,
+          );
+
+          final idx = orders.indexWhere((o) => o.id == doc.id);
+          if (idx != -1) {
+            orders[idx] = loadedOrder;
+          } else {
+            orders.insert(0, loadedOrder);
+          }
         }
-      }
+      });
     } catch (_) {
       // Falls back smoothly to local seeded data if offline
+    }
+  }
+
+  @override
+  Future<AppUser> signUpCustomer({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+  }) async {
+    final user = await super.signUpCustomer(
+      name: name,
+      email: email,
+      phone: phone,
+      password: password,
+    );
+    await _db.collection('users').doc(email.toLowerCase()).set({
+      'uid': user.uid,
+      'name': name,
+      'email': email.toLowerCase(),
+      'phone': phone,
+      'password': password,
+      'role': 'customer',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return user;
+  }
+
+  @override
+  Future<AppUser> signIn({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      return await super.signIn(email: email, password: password);
+    } catch (_) {
+      final snap = await _db.collection('users').doc(email.toLowerCase()).get();
+      if (snap.exists && snap.data()?['password'] == password) {
+        final d = snap.data()!;
+        return await super.signUpCustomer(
+          name: d['name'] ?? 'Customer',
+          email: email,
+          phone: d['phone'] ?? '',
+          password: password,
+        );
+      }
+      rethrow;
     }
   }
 
@@ -110,10 +191,13 @@ class FirebaseStage3Repository extends LocalStage2Repository {
 
     await _db.collection('orders').doc(order.id).set({
       'orderId': order.id,
+      'orderNumber': order.orderNumber,
       'customerName': customerName,
       'customerPhone': customerPhone,
       'customerEmail': customerEmail,
-      'deliveryAddress': '$deliveryAddress, $city',
+      'deliveryAddress': deliveryAddress,
+      'city': city,
+      'postalCode': postalCode,
       'totalPkr': order.totalPkr,
       'status': order.status.name,
       'statusIndex': order.status.index,

@@ -700,8 +700,8 @@ class LocalStage2Repository implements AuraRepository {
     required DeliveryMethod deliveryMethod,
     required double discountAmount,
   }) async {
-    final user = _currentUser;
-    if (user == null) throw Exception('Please sign in to place an order.');
+   final user = _currentUser;
+
     if (items.isEmpty) throw Exception('Your shopping bag is empty.');
 
     for (final bagItem in items) {
@@ -732,7 +732,8 @@ class LocalStage2Repository implements AuraRepository {
     final order = AuraOrder(
       id: 'ord_$seq',
       orderNumber: '#AW-2026-$seq',
-      customerId: user.uid,
+            customerId: user?.uid ?? 'guest_${DateTime.now().millisecondsSinceEpoch}',
+
       customerName: customerName.trim(),
       customerPhone: customerPhone.trim(),
       customerEmail: customerEmail.trim(),

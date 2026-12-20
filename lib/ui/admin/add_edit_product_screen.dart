@@ -26,21 +26,22 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
   late final TextEditingController _priceCtrl;
   late final TextEditingController _stockCtrl;
   late final TextEditingController _embroideryCtrl;
+  final TextEditingController _customColorCtrl = TextEditingController();
 
   late String _category;
   late String _fabric;
   late ProductAvailability _availability;
   late bool _isFeatured;
-  late List<String> _selectedSizes;
+  late bool _allowCustomStitching;
   late List<ProductColorOption> _selectedColors;
   late List<String> _imagePaths;
 
   static const _categories = [
+    'Unstitched',
     'Bridal',
     'Luxury Formal',
     'Luxury Pret',
     'Casual',
-    'Unstitched',
   ];
 
   static const _fabrics = [
@@ -51,15 +52,7 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
     'Micro Velvet',
   ];
 
-  static const _allSizes = ['XS', 'S', 'M', 'L', 'XL'];
-
-  static const _allColors = [
-    ProductColorOption(name: 'Deep Burgundy', hexValue: 0xFF633C40),
-    ProductColorOption(name: 'Warm Ivory', hexValue: 0xFFF8F4EE),
-    ProductColorOption(name: 'Champagne Beige', hexValue: 0xFFE9DED2),
-    ProductColorOption(name: 'Muted Taupe', hexValue: 0xFFA88B78),
-    ProductColorOption(name: 'Espresso Charcoal', hexValue: 0xFF282522),
-  ];
+  static const _presetPalette = [0xFF633C40, 0xFF9E111E, 0xFF1F4E3D, 0xFF1E293B, 0xFFD4AF37];
 
   @override
   void initState() {
@@ -72,13 +65,17 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
     );
     _stockCtrl = TextEditingController(text: p?.stock.toString() ?? '6');
     _embroideryCtrl = TextEditingController(text: p?.embroidery ?? '');
-    _category = p?.category ?? 'Luxury Formal';
+    _category = p?.category ?? 'Unstitched';
     _fabric = p?.fabric ?? 'Pure Raw Silk';
     _availability = p?.availability ?? ProductAvailability.inStock;
     _isFeatured = p?.isFeatured ?? false;
-    _selectedSizes = List<String>.from(p?.sizes ?? const ['S', 'M', 'L']);
+    _allowCustomStitching =
+        p == null ? true : p.sizes.contains('Custom Stitching');
     _selectedColors = List<ProductColorOption>.from(
-      p?.colors ?? [_allColors.first, _allColors[1]],
+      p?.colors ??
+          const [
+            ProductColorOption(name: 'Royal Crimson', hexValue: 0xFF9E111E),
+          ],
     );
     _imagePaths = List<String>.from(p?.imageUrls ?? const []);
   }
@@ -90,7 +87,20 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
     _priceCtrl.dispose();
     _stockCtrl.dispose();
     _embroideryCtrl.dispose();
+    _customColorCtrl.dispose();
     super.dispose();
+  }
+
+  void _addCustomColor() {
+    final name = _customColorCtrl.text.trim();
+    if (name.isEmpty) return;
+    final hex = _presetPalette[_selectedColors.length % _presetPalette.length];
+    setState(() {
+      if (!_selectedColors.any((c) => c.name.toLowerCase() == name.toLowerCase())) {
+        _selectedColors.add(ProductColorOption(name: name, hexValue: hex));
+      }
+      _customColorCtrl.clear();
+    });
   }
 
   Future<void> _pickImages() async {
@@ -126,6 +136,11 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
         ? ProductStatus.soldOut
         : status;
 
+    final tailoringOptions = <String>[
+      'Unstitched',
+      if (_allowCustomStitching) 'Custom Stitching',
+    ];
+
     final product = Product(
       id: existing?.id ?? 'prod_${now.millisecondsSinceEpoch}',
       name: _nameCtrl.text.trim(),
@@ -134,10 +149,10 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
       category: _category,
       fabric: _fabric,
       embroidery: _embroideryCtrl.text.trim(),
-      sizes: _selectedSizes.isNotEmpty ? _selectedSizes : const ['M'],
+      sizes: tailoringOptions,
       colors: _selectedColors.isNotEmpty
           ? _selectedColors
-          : [_allColors.first],
+          : const [ProductColorOption(name: 'Signature', hexValue: 0xFF633C40)],
       stock: stock,
       imageUrls: _imagePaths,
       isFeatured: _isFeatured,
@@ -217,7 +232,7 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
                       Text('Upload Dress Photos', style: AuraTheme.titleMd()),
                       const SizedBox(height: 2),
                       Text(
-                        'Tap to choose from phone gallery for live Customer Shop display.',
+                        'Tap to upload multiple dress photos from your gallery.',
                         textAlign: TextAlign.center,
                         style: AuraTheme.bodyMd(),
                       ),
@@ -241,32 +256,9 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
                             height: 108,
                             child: AuraImage(
                               imageUrl: _imagePaths[i],
-                              borderRadius:
-                                  BorderRadius.circular(AuraRadii.sm),
+                              borderRadius: BorderRadius.circular(AuraRadii.sm),
                             ),
                           ),
-                          if (i == 0)
-                            Positioned(
-                              left: 4,
-                              bottom: 4,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AuraColors.espressoCharcoal,
-                                  borderRadius:
-                                      BorderRadius.circular(AuraRadii.pill),
-                                ),
-                                child: Text(
-                                  'Cover',
-                                  style: AuraTheme.labelSm(
-                                    color: AuraColors.warmIvory,
-                                  ).copyWith(fontSize: 9),
-                                ),
-                              ),
-                            ),
                           Positioned(
                             right: 2,
                             top: 2,
@@ -308,399 +300,204 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
                 validator: (v) =>
                     AuraValidators.requiredField(v, 'product name'),
                 decoration: const InputDecoration(
-                  labelText: 'PRODUCT NAME',
-                  hintText: 'Royal Burgundy Embroidered Suit',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _descCtrl,
-                maxLines: 3,
-                onChanged: (_) => setState(() {}),
-                validator: (v) =>
-                    AuraValidators.requiredField(v, 'product description'),
-                decoration: const InputDecoration(
-                  labelText: 'PRODUCT DESCRIPTION',
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _priceCtrl,
-                      keyboardType: TextInputType.number,
-                      style: AuraTheme.monoMd(size: 14),
-                      onChanged: (_) => setState(() {}),
-                      validator: (v) =>
-                          AuraValidators.positiveNumber(v, 'price'),
-                      decoration: const InputDecoration(
-                        labelText: 'PRICE IN PKR',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _categories.contains(_category)
-                          ? _category
-                          : _categories.first,
-                      decoration: const InputDecoration(labelText: 'CATEGORY'),
-                      items: _categories
-                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setState(() => _category = v);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AuraSpacing.md),
-
-        // 3. Variants & Craftsmanship
-        _sectionCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Variants & Craftsmanship', style: AuraTheme.headlineMd()),
-              const SizedBox(height: 14),
-              Text(
-                'AVAILABLE SIZES',
-                style: AuraTheme.labelSm(color: AuraColors.onSurfaceVariant),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: _allSizes.map((s) {
-                  final active = _selectedSizes.contains(s);
-                  return FilterChip(
-                    label: Text(s),
-                    selected: active,
-                    selectedColor: AuraColors.primary,
-                    checkmarkColor: AuraColors.warmIvory,
-                    labelStyle: AuraTheme.labelLg(
-                      color: active
-                          ? AuraColors.warmIvory
-                          : AuraColors.onSurface,
-                    ).copyWith(fontSize: 12),
-                    onSelected: (val) => setState(() {
-                      if (val) {
-                        _selectedSizes.add(s);
-                      } else if (_selectedSizes.length > 1) {
-                        _selectedSizes.remove(s);
-                      }
-                    }),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'AVAILABLE COLORS',
-                style: AuraTheme.labelSm(color: AuraColors.onSurfaceVariant),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 10,
-                children: _allColors.map((c) {
-                  final active =
-                      _selectedColors.any((item) => item.name == c.name);
-                  return GestureDetector(
-                    onTap: () => setState(() {
-                      if (active && _selectedColors.length > 1) {
-                        _selectedColors.removeWhere((i) => i.name == c.name);
-                      } else if (!active) {
-                        _selectedColors.add(c);
-                      }
-                    }),
-                    child: Tooltip(
-                      message: c.name,
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: active
-                                ? AuraColors.primary
-                                : AuraColors.outlineVariant,
-                            width: active ? 2 : 1,
-                          ),
-                        ),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(c.hexValue),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue:
-                          _fabrics.contains(_fabric) ? _fabric : _fabrics.first,
-                      decoration:
-                          const InputDecoration(labelText: 'FABRIC TYPE'),
-                      items: _fabrics
-                          .map((f) => DropdownMenuItem(value: f, child: Text(f)))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setState(() => _fabric = v);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _stockCtrl,
-                      keyboardType: TextInputType.number,
-                      style: AuraTheme.monoMd(size: 14),
-                      validator: (v) =>
-                          AuraValidators.nonNegativeInt(v, 'stock quantity'),
-                      decoration:
-                          const InputDecoration(labelText: 'STOCK QUANTITY'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _embroideryCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'EMBROIDERY DETAILS',
-                  hintText: 'Hand-knotted Champagne Zardozi & Pearl Tilla',
-                ),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<ProductAvailability>(
-                initialValue: _availability,
-                decoration: const InputDecoration(labelText: 'AVAILABILITY'),
-                items: ProductAvailability.values
-                    .map((a) => DropdownMenuItem(value: a, child: Text(a.label)))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) setState(() => _availability = v);
-                },
-              ),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Featured Product', style: AuraTheme.titleMd()),
-                subtitle: Text(
-                  'Highlight on Customer Home & Shop',
-                  style: AuraTheme.bodyMd(),
-                ),
-                value: _isFeatured,
-                activeThumbColor: AuraColors.warmIvory,
-                activeTrackColor: AuraColors.primary,
-                onChanged: (v) => setState(() => _isFeatured = v),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-
-    final previewCard = Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AuraColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(AuraRadii.xl),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.visibility_outlined,
-                  size: 18, color: AuraColors.primary),
-              const SizedBox(width: 8),
-              Text(
-                'LIVE SHOP PREVIEW',
-                style: AuraTheme.labelSm(color: AuraColors.primary)
-                    .copyWith(letterSpacing: 1.2),
-              ),
-              const Spacer(),
-              Text('Customer View', style: AuraTheme.bodyMd()),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AuraColors.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(AuraRadii.lg),
-              boxShadow: AuraShadows.silkCardDepth,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AspectRatio(
-                  aspectRatio: 0.85,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      AuraImage(
-                        imageUrl:
-                            _imagePaths.isNotEmpty ? _imagePaths.first : null,
-                        archTop: true,
-                      ),
-                      if (_isFeatured)
-                        Positioned(
-                          left: 10,
-                          top: 10,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AuraColors.espressoCharcoal,
-                              borderRadius:
-                                  BorderRadius.circular(AuraRadii.pill),
-                            ),
-                            child: Text(
-                              'FEATURED',
-                              style: AuraTheme.labelSm(
-                                color: AuraColors.warmIvory,
-                              ).copyWith(fontSize: 9),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  '${_category.toUpperCase()} • ${_fabric.toUpperCase()}',
-                  style: AuraTheme.labelSm(color: AuraColors.mutedTaupe),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _nameCtrl.text.trim().isEmpty
-                      ? 'Couture Dress Name'
-                      : _nameCtrl.text.trim(),
-                  style: AuraTheme.headlineMd().copyWith(fontSize: 19),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _descCtrl.text.trim().isEmpty
-                      ? 'Your description will preview here as customers browse.'
-                      : _descCtrl.text.trim(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AuraTheme.bodyMd(),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Text(
-                      AuraFormatters.pkr(
-                        double.tryParse(_priceCtrl.text.trim()) ?? 0,
-                      ),
-                      style: AuraTheme.monoMd(
-                        color: AuraColors.primary,
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                    const Spacer(),
-                    const AuraStatusBadge(
-                      label: 'ADD',
-                      tone: AuraBadgeTone.primary,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          isEditing ? 'Edit Couture Piece' : 'Publish New Couture Piece',
-          style: AuraTheme.headlineMd(),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => _save(status: ProductStatus.draft),
-            child: const Text('SAVE DRAFT'),
-          ),
-          const SizedBox(width: 6),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton(
-              onPressed: () => _save(status: ProductStatus.published),
-              child: const Text('PUBLISH'),
-            ),
-          ),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AuraSpacing.pageMargin),
-          child: isWide
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 7, child: formColumn),
-                    const SizedBox(width: 20),
-                    Expanded(flex: 5, child: previewCard),
-                  ],
-                )
-              : Column(
-                  children: [
-                    formColumn,
-                    const SizedBox(height: AuraSpacing.lg),
-                    previewCard,
-                    const SizedBox(height: AuraSpacing.lg),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => _save(status: ProductStatus.draft),
-                            child: const Text('SAVE DRAFT'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: () =>
-                                _save(status: ProductStatus.published),
-                            child: const Text('PUBLISH PRODUCT'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
-
-  Widget _sectionCard({required Widget child}) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AuraColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(AuraRadii.xl),
-        boxShadow: AuraShadows.silkCardDepth,
-      ),
-      child: child,
-    );
-  }
+labelText: 'PRODUCT NAME',
+hintText: 'Royal Burgundy Embroidered 3-Pc',
+),
+),
+const SizedBox(height: 12),
+TextFormField(
+controller: _descCtrl,
+maxLines: 3,
+onChanged: (_) => setState(() {}),
+validator: (v) =>
+AuraValidators.requiredField(v, 'product description'),
+decoration: const InputDecoration(
+labelText: 'PRODUCT DESCRIPTION',
+),
+),
+const SizedBox(height: 12),
+TextFormField(
+controller: _priceCtrl,
+keyboardType: TextInputType.number,
+style: AuraTheme.monoMd(size: 14),
+onChanged: (_) => setState(() {}),
+validator: (v) => AuraValidators.positiveNumber(v, 'price'),
+decoration: const InputDecoration(
+labelText: 'UNSTITCHED PRICE IN PKR',
+),
+),
+const SizedBox(height: 12),
+DropdownButtonFormField(
+initialValue: _categories.contains(_category)
+? _category
+: _categories.first,
+isExpanded: true,
+decoration: const InputDecoration(labelText: 'CATEGORY'),
+items: _categories
+.map((c) => DropdownMenuItem(value: c, child: Text(c)))
+.toList(),
+onChanged: (v) {
+if (v != null) setState(() => _category = v);
+},
+),
+],
+),
+),
+const SizedBox(height: AuraSpacing.md),
+// 3. Tailoring Options & Custom Colors
+_sectionCard(
+child: Column(
+crossAxisAlignment: CrossAxisAlignment.start,
+children: [
+Text('Tailoring & Custom Colors', style: AuraTheme.headlineMd()),
+const SizedBox(height: 10),
+SwitchListTile(
+contentPadding: EdgeInsets.zero,
+title: Text('Allow Custom Stitching (Optional)',
+style: AuraTheme.titleMd()),
+subtitle: Text(
+_allowCustomStitching
+? 'Customers can buy Unstitched OR add Custom Stitching'
+: 'Sold as Unstitched Fabric Only',
+style: AuraTheme.bodyMd(),
+),
+value: _allowCustomStitching,
+activeThumbColor: AuraColors.warmIvory,
+activeTrackColor: AuraColors.primary,
+onChanged: (v) => setState(() => _allowCustomStitching = v),
+),
+const Divider(height: 20),
+Text(
+'AVAILABLE COLORS (TYPE & ADD)',
+style: AuraTheme.labelSm(color: AuraColors.onSurfaceVariant),
+),
+const SizedBox(height: 8),
+Row(
+children: [
+Expanded(
+child: TextField(
+controller: _customColorCtrl,
+onSubmitted: (_) => _addCustomColor(),
+decoration: const InputDecoration(
+hintText: 'e.g. Emerald Green, Maroon, Ivory',
+),
+),
+),
+const SizedBox(width: 8),
+FilledButton(
+onPressed: _addCustomColor,
+child: const Text('ADD'),
+),
+],
+),
+const SizedBox(height: 10),
+Wrap(
+spacing: 8,
+runSpacing: 6,
+children: _selectedColors.map((c) {
+return Chip(
+label: Text(c.name),
+deleteIcon: const Icon(Icons.close, size: 16),
+onDeleted: _selectedColors.length > 1
+? () => setState(() => _selectedColors.remove(c))
+: null,
+);
+}).toList(),
+),
+const SizedBox(height: 14),
+DropdownButtonFormField(
+initialValue:
+_fabrics.contains(_fabric) ? _fabric : _fabrics.first,
+isExpanded: true,
+decoration: const InputDecoration(labelText: 'FABRIC TYPE'),
+items: _fabrics
+.map((f) => DropdownMenuItem(value: f, child: Text(f)))
+.toList(),
+onChanged: (v) {
+if (v != null) setState(() => _fabric = v);
+},
+),
+const SizedBox(height: 12),
+TextFormField(
+controller: _stockCtrl,
+keyboardType: TextInputType.number,
+style: AuraTheme.monoMd(size: 14),
+validator: (v) =>
+AuraValidators.nonNegativeInt(v, 'stock quantity'),
+decoration: const InputDecoration(labelText: 'STOCK QUANTITY'),
+),
+const SizedBox(height: 12),
+TextFormField(
+controller: _embroideryCtrl,
+decoration: const InputDecoration(
+labelText: 'EMBROIDERY DETAILS',
+hintText: 'Hand-knotted Champagne Zardozi & Pearl Tilla',
+),
+),
+const SizedBox(height: 8),
+SwitchListTile(
+contentPadding: EdgeInsets.zero,
+title: Text('Featured Product', style: AuraTheme.titleMd()),
+subtitle: Text(
+'Highlight on Customer Home & Shop',
+style: AuraTheme.bodyMd(),
+),
+value: _isFeatured,
+activeThumbColor: AuraColors.warmIvory,
+activeTrackColor: AuraColors.primary,
+onChanged: (v) => setState(() => _isFeatured = v),
+),
+],
+),
+),
+],
+);
+return Scaffold(
+appBar: AppBar(
+title: Text(
+isEditing ? 'Edit Couture Piece' : 'Publish New Couture Piece',
+style: AuraTheme.headlineMd(),
+),
+actions: [
+Padding(
+padding: const EdgeInsets.only(right: 12),
+child: FilledButton(
+onPressed: () => _save(status: ProductStatus.published),
+child: const Text('PUBLISH'),
+),
+),
+],
+),
+body: Form(
+key: _formKey,
+child: SingleChildScrollView(
+padding: const EdgeInsets.all(AuraSpacing.pageMargin),
+child: Column(
+children: [
+formColumn,
+const SizedBox(height: AuraSpacing.lg),
+SizedBox(
+width: double.infinity,
+child: FilledButton(
+onPressed: () => _save(status: ProductStatus.published),
+child: const Text('PUBLISH TO STORE'),
+),
+),
+],
+),
+),
+),
+);
+}
+Widget _sectionCard({required Widget child}) {
+return Container(
+padding: const EdgeInsets.all(18),
+decoration: BoxDecoration(
+color: AuraColors.surfaceContainerLowest,
+borderRadius: BorderRadius.circular(AuraRadii.xl),
+boxShadow: AuraShadows.silkCardDepth,
+),
+child: child,
+);
+}
 }

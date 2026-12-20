@@ -10,6 +10,7 @@ import '../../../core/widgets/aura_image.dart';
 import '../../../data/models/product.dart';
 import '../../../view_models/aura_app_state.dart';
 import 'dart:convert';
+import 'package:http/http.dart' as http;
 
 class AddEditProductScreen extends StatefulWidget {
   const AddEditProductScreen({super.key, this.existingProduct});
@@ -103,33 +104,48 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
       _customColorCtrl.clear();
     });
   }
-
-   Future<void> _pickImages() async {
+  Future<void> _pickImages() async {
     try {
       final picker = ImagePicker();
-          final files = await picker.pickMultiImage(
-        maxWidth: 480,
-        imageQuality: 50,
+      final files = await picker.pickMultiImage(
+        maxWidth: 1080,
+        imageQuality: 80,
+      );
+      if (files.isEmpty || !mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Uploading dress photo to cloud...')),
       );
 
-      if (files.isNotEmpty && mounted) {
-        for (final f in files) {
-          if (_imagePaths.length < 4) {
-            final bytes = await f.readAsBytes();
-            final base64Str = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-            setState(() {
-              _imagePaths.add(base64Str);
-            });
+      for (final f in files) {
+        if (_imagePaths.length >= 4) break;
+        final bytes = await f.readAsBytes();
+        final base64Img = base64Encode(bytes);
+
+        final response = await http.post(
+          Uri.parse('https://imgbb.com'),
+          body: {
+            'key': '96f9b530f6cb5741cee3b9de0ec9d603',
+            'image': base64Img,
+          },
+        );
+
+        if (response.statusCode == 200) {
+          final json = jsonDecode(response.body);
+          final imageUrl = json['data']['url'] as String;
+          if (mounted) {
+            setState(() => _imagePaths.add(imageUrl));
           }
         }
       }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open photo library.')),
+        const SnackBar(content: Text('Upload failed. Check internet connection.')),
       );
     }
   }
+
 
 
   Future<void> _save({required ProductStatus status}) async {

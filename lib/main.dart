@@ -65,9 +65,10 @@ class AnimatedSplashGate extends StatefulWidget {
 class _AnimatedSplashGateState extends State<AnimatedSplashGate>
     with TickerProviderStateMixin {
   // ---- Palette (UI only) ----
-  static const Color _noir = Color(0xFF0C0B0B);
+  static const Color _ink = Color(0xFF0C0B0B);
   static const Color _crimson = Color(0xFF9E111E);
   static const Color _ivory = Color(0xFFFAF7F2);
+  static const Color _champagneCream = Color(0xFFF3ECE1);
   static const Color _gold = Color(0xFFD4AF37);
 
   late final AnimationController _ctrl;
@@ -225,16 +226,16 @@ class _AnimatedSplashGateState extends State<AnimatedSplashGate>
     final markSize = math.min(size.width * 0.52, 190.0);
 
     return Scaffold(
-      backgroundColor: _noir,
+      backgroundColor: _ivory,
       body: Container(
         decoration: const BoxDecoration(
           gradient: RadialGradient(
             center: Alignment(0, -0.25),
             radius: 1.05,
             colors: [
-              Color(0xFF3A0A11),
-              Color(0xFF160A0C),
-              _noir,
+              _champagneCream,
+              Color(0xFFF7F1E8),
+              _ivory,
             ],
             stops: [0.0, 0.55, 1.0],
           ),
@@ -278,7 +279,7 @@ class _AnimatedSplashGateState extends State<AnimatedSplashGate>
                     'COUTURE & BESPOKE ATELIER',
                     textAlign: TextAlign.center,
                     style: AuraTheme.monoMd(
-                      color: _gold,
+                      color: _crimson,
                       size: 11,
                       weight: FontWeight.w600,
                     ),
@@ -309,7 +310,7 @@ class _AnimatedSplashGateState extends State<AnimatedSplashGate>
                 child: Text(
                   'AURA WEAR',
                   maxLines: 1,
-                  style: AuraTheme.displayLg(color: _ivory).copyWith(
+                  style: AuraTheme.displayLg(color: _ink).copyWith(
                     fontSize: 32,
                     letterSpacing: spacing,
                     fontWeight: FontWeight.w600,
@@ -551,8 +552,8 @@ class _AuraMarkPainter extends CustomPainter {
     final disc = Paint()
       ..shader = RadialGradient(
         colors: [
-          _crimson.withValues(alpha: 0.55 * d),
-          _crimson.withValues(alpha: 0.0),
+          const Color(0xFFF3ECE1).withValues(alpha: 0.95 * d),
+          const Color(0xFFF3ECE1).withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromCircle(center: _MarkGeometry.c, radius: 80));
     canvas.drawCircle(_MarkGeometry.c, 80, disc);
@@ -580,6 +581,9 @@ class _AuraMarkPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..shader = shader;
+    monoPaint
+      ..shader = null
+      ..color = _crimson;
     _MarkGeometry.monogram.paint(canvas, _seg(d, 0.25, 0.92), monoPaint);
 
     // Thread.

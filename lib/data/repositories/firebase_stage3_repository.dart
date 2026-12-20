@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import '../models/app_user.dart';
 import '../models/bag_item.dart';
 import '../models/custom_request.dart';
@@ -6,51 +7,56 @@ import '../models/order.dart';
 import '../models/product.dart';
 import 'local_stage2_repository.dart';
 
-/// Real-time Cloud Firestore repository:
-/// - Streams all customer & guest orders live to Admin
-/// - Persists Admin product uploads/deletes & order status changes
-/// - Persists new customer accounts
 class FirebaseStage3Repository extends LocalStage2Repository {
   FirebaseStage3Repository() {
     _listenToFirestore();
   }
 
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  VoidCallback? onDataChanged;
 
   void _listenToFirestore() {
     try {
-      // 1. Live stream of products
-      _db.collection('products').snapshots().listen((prodSnap) {
-        if (prodSnap.docs.isEmpty) return;
-        products.clear();
+      // 1. Live stream of Admin uploaded products
+      _db
+          .collection('products')
+          .orderBy('createdAt', descending: true)
+          .snapshots()
+          .listen((prodSnap) {
         for (final doc in prodSnap.docs) {
           final d = doc.data();
           final now = DateTime.now();
-          products.add(
-            Product(
-              id: doc.id,
-              name: d['name'] ?? '',
-              category: d['category'] ?? 'Unstitched',
-              pricePkr: (d['pricePkr'] ?? 0).toDouble(),
-              fabric: d['fabric'] ?? 'Pure Silk',
-              embroidery: d['embroidery'] ?? '',
-              description: d['description'] ?? '',
-              imageUrls: List<String>.from(d['imageUrls'] ?? []),
-              sizes: List<String>.from(
-                d['sizes'] ?? const ['Unstitched', 'Custom Stitching'],
-              ),
-              colors: const [
-                ProductColorOption(name: 'Royal Crimson', hexValue: 0xFFB11226),
-              ],
-              stock: d['stock'] ?? 10,
-              createdAt: now,
-              updatedAt: now,
+          final loadedProduct = Product(
+            id: doc.id,
+            name: d['name'] ?? '',
+            category: d['category'] ?? 'Unstitched',
+            pricePkr: (d['pricePkr'] ?? 0).toDouble(),
+            fabric: d['fabric'] ?? 'Pure Silk',
+            embroidery: d['embroidery'] ?? '',
+            description: d['description'] ?? '',
+            imageUrls: List<String>.from(d['imageUrls'] ?? []),
+            sizes: List<String>.from(
+              d['sizes'] ?? const ['Unstitched', 'Custom Stitching'],
             ),
+            colors: (List<String>.from(d['colorNames'] ?? ['Signature']))
+                .map((c) => ProductColorOption(name: c, hexValue: 0xFF9E111E))
+                .toList(),
+            stock: (d['stock'] ?? 10) as int,
+            createdAt: now,
+            updatedAt: now,
           );
+
+          final idx = products.indexWhere((p) => p.id == doc.id);
+          if (idx != -1) {
+            products[idx] = loadedProduct;
+          } else {
+            products.insert(0, loadedProduct);
+          }
         }
+        onDataChanged?.call();
       });
 
-      // 2. Live stream of ALL customer & guest orders -> shows instantly on Admin screen
+      // 2. Live stream of ALL customer & guest orders
       _db
           .collection('orders')
           .orderBy('createdAt', descending: true)
@@ -89,10 +95,9 @@ class FirebaseStage3Repository extends LocalStage2Repository {
             orders.insert(0, loadedOrder);
           }
         }
+        onDataChanged?.call();
       });
-    } catch (_) {
-      // Falls back smoothly to local seeded data if offline
-    }
+    } catch (_) {}
   }
 
   @override
@@ -154,7 +159,9 @@ class FirebaseStage3Repository extends LocalStage2Repository {
       'description': product.description,
       'imageUrls': product.imageUrls,
       'sizes': product.sizes,
+      'colorNames': product.colors.map((c) => c.name).toList(),
       'stock': product.stock,
+      'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
@@ -243,4 +250,57 @@ class FirebaseStage3Repository extends LocalStage2Repository {
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
+
+  @override
+  Future<CustomRequest> submitCustomRequest({
+    required String outfitType,
+    required String fabric,
+    required String neckline,
+    required String sleeveStyle,
+    required String embroidery,
+    required String colorName,
+    required int colorHex,
+    required BodyMeasurements measurements,
+    required String referenceImageUrl,
+    required String instructions,
+  }) async {
+    final req = await super.submitCustomRequest(
+      outfitType: outfitType,
+      fabric: fabric,
+      neckline: neckline,
+      sleeveStyle: sleeveStyle,
+      embroidery: embroidery,
+      colorName: colorName,
+      colorHex: colorHex,
+      measurements: measurements,
+      referenceImageUrl: referenceImageUrl,
+      instructions: instructions,
+    );
+    await _db.collection('custom_stitching_requests').doc(req.id).set({
+      'id': req.id,
+      'customerName': currentUser?.name ?? 'Guest Customer',
+      'outfitType': outfitType,
+      'fabric': fabric,
+      'colorName': colorName,
+      'instructions': instructions,
+      'stage': req.stage.name,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return req;
+  }
+
+  @override
+  Future<void> adjustProductStock(String productId, int delta) async {
+    await super.adjustProductStock(productId, delta);
+    final idx = products.indexWhere((p) => p.id == productId);
+    if (idx != -1) {
+      await _db.collection('products').doc(productId).set({
+        'stock': products[idx].stock,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    }
+  }
+
+
+
 }

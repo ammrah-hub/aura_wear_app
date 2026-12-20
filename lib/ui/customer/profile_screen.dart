@@ -132,7 +132,61 @@ class CustomerProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AuraAppState>();
     final user = state.currentUser;
-    if (user == null) return const SizedBox.shrink();
+        if (user == null) {
+      return Scaffold(
+        backgroundColor: AuraColors.surface,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Container(
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: AuraColors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(AuraRadii.xl),
+                border: Border.all(
+                  color: AuraColors.champagneGold.withValues(alpha: 0.5),
+                ),
+                boxShadow: AuraShadows.silkCardDepth,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircleAvatar(
+                    radius: 32,
+                    backgroundColor: AuraColors.champagneBeige,
+                    child: Icon(
+                      Icons.person_outline,
+                      size: 32,
+                      color: AuraColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Browsing as Guest',
+                    style: AuraTheme.headlineMd(),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Create an account or sign in to save your body measurements, delivery addresses, and track custom stitching orders.',
+                    textAlign: TextAlign.center,
+                    style: AuraTheme.bodyMd(),
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => context.read<AuraAppState>().signOut(),
+                      child: const Text('SIGN IN / CREATE ACCOUNT'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
 
     final orders = state.customerOrders;
     final latestOrder = orders.isNotEmpty ? orders.first : null;

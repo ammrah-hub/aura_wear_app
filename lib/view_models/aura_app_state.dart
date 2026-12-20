@@ -5,11 +5,16 @@ import '../data/models/custom_request.dart';
 import '../data/models/order.dart';
 import '../data/models/product.dart';
 import '../data/repositories/aura_repository.dart';
+import '../data/repositories/firebase_stage3_repository.dart';
 
 /// Central reactive state controller coordinating Session, Customer, Admin,
 /// and Tailor workflows via [AuraRepository].
 class AuraAppState extends ChangeNotifier {
-  AuraAppState({required AuraRepository repository}) : _repo = repository;
+  AuraAppState({required AuraRepository repository}) : _repo = repository {
+    if (_repo is FirebaseStage3Repository) {
+      (_repo as FirebaseStage3Repository).onDataChanged = notifyListeners;
+    }
+  }
 
   final AuraRepository _repo;
 
@@ -49,11 +54,17 @@ class AuraAppState extends ChangeNotifier {
 
   // Orders & Custom Requests
   List<AuraOrder> get allOrders => _repo.orders;
-  List<AuraOrder> get customerOrders {
-    final uid = currentUser?.uid;
-    if (uid == null) return const [];
-    return _repo.orders.where((o) => o.customerId == uid).toList();
+    List<AuraOrder> get customerOrders {
+    final user = currentUser;
+    if (user == null) return const [];
+    final email = user.email.toLowerCase();
+    return _repo.orders
+        .where((o) =>
+            o.customerId == user.uid ||
+            o.customerEmail.toLowerCase() == email)
+        .toList();
   }
+
 
   List<CustomRequest> get allCustomRequests => _repo.customRequests;
   List<CustomRequest> get customerCustomRequests {

@@ -9,6 +9,7 @@ import '../../../core/widgets/aura_chrome.dart';
 import '../../../core/widgets/aura_image.dart';
 import '../../../data/models/product.dart';
 import '../../../view_models/aura_app_state.dart';
+import 'dart:convert';
 
 class AddEditProductScreen extends StatefulWidget {
   const AddEditProductScreen({super.key, this.existingProduct});
@@ -103,21 +104,24 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
     });
   }
 
-  Future<void> _pickImages() async {
+   Future<void> _pickImages() async {
     try {
       final picker = ImagePicker();
-      final files = await picker.pickMultiImage(
-        maxWidth: 1600,
-        imageQuality: 85,
+          final files = await picker.pickMultiImage(
+        maxWidth: 480,
+        imageQuality: 50,
       );
+
       if (files.isNotEmpty && mounted) {
-        setState(() {
-          for (final f in files) {
-            if (_imagePaths.length < 6) {
-              _imagePaths.add(f.path);
-            }
+        for (final f in files) {
+          if (_imagePaths.length < 4) {
+            final bytes = await f.readAsBytes();
+            final base64Str = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+            setState(() {
+              _imagePaths.add(base64Str);
+            });
           }
-        });
+        }
       }
     } catch (_) {
       if (!mounted) return;
@@ -126,6 +130,7 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
       );
     }
   }
+
 
   Future<void> _save({required ProductStatus status}) async {
     if (!_formKey.currentState!.validate()) return;

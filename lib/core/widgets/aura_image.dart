@@ -1,10 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../constants/aura_colors.dart';
 
-/// Displays network URLs (cached), local picked files, or a luxury couture placeholder.
+/// Displays network URLs (cached), Base64 persistent photos, local files, or placeholder.
 class AuraImage extends StatelessWidget {
   const AuraImage({
     super.key,
@@ -42,6 +43,25 @@ class AuraImage extends StatelessWidget {
       return _PlaceholderBox(icon: placeholderIcon);
     }
 
+    // 1. Base64 Persistent Image saved in Firestore (works everywhere forever!)
+    if (src.startsWith('data:image')) {
+      try {
+        final commaIdx = src.indexOf(',');
+        if (commaIdx != -1) {
+          final bytes = base64Decode(src.substring(commaIdx + 1));
+          return Image.memory(
+            bytes,
+            fit: fit,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => _PlaceholderBox(icon: placeholderIcon),
+          );
+        }
+      } catch (_) {
+        return _PlaceholderBox(icon: placeholderIcon);
+      }
+    }
+
+    // 2. Network Image URL
     if (src.startsWith('http://') || src.startsWith('https://')) {
       return CachedNetworkImage(
         imageUrl: src,
@@ -51,6 +71,7 @@ class AuraImage extends StatelessWidget {
       );
     }
 
+    // 3. Local File Path
     if (!kIsWeb && File(src).existsSync()) {
       return Image.file(
         File(src),
